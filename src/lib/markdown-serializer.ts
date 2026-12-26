@@ -10,6 +10,9 @@ export interface DraftDocument {
   subtitle: string;
   tags: string[];
   accent: AccentTone;
+  coverImage?: string;
+  source?: string;
+  originalUrl?: string;
   status: string;
   repoUrl: string;
   demoUrl: string;
@@ -57,13 +60,19 @@ ${doc.content.trim()}
 `;
   }
 
+  const extraLines: string[] = [];
+  if (doc.coverImage) extraLines.push(`coverImage: "${escapeYaml(doc.coverImage)}"`);
+  if (doc.source) extraLines.push(`source: "${escapeYaml(doc.source)}"`);
+  if (doc.originalUrl) extraLines.push(`originalUrl: "${escapeYaml(doc.originalUrl)}"`);
+  const extraBlock = extraLines.length > 0 ? `\n${extraLines.join("\n")}` : "";
+
   return `---
 title: "${escapeYaml(doc.title)}"
 subtitle: "${escapeYaml(doc.subtitle)}"
 date: "${date}"
 tags: ${serializedArray}
 featured: ${doc.featured ? "true" : "false"}
-coverAccent: "${doc.accent || "emerald"}"
+coverAccent: "${doc.accent || "emerald"}"${extraBlock}
 ---
 
 ${doc.content.trim()}

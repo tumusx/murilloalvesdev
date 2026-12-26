@@ -1,54 +1,63 @@
-import fs from "fs";
-import path from "path";
+import { desc, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import type { DraftDocument } from "@/lib/markdown-serializer";
-import { getContentRoot } from "@/lib/content";
-import { isRequestAdminAuthenticated } from "@/lib/auth";
-
-function getDraftsDir(): string {
-  return path.join(getContentRoot(), "drafts");
-}
-
-function ensureDraftsDir(): string {
-  const dir = getDraftsDir();
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
-  return dir;
-}
+import type { AccentTone } from "@/lib/content";
+import { ensureDbReady } from "@/db";
+import { drafts } from "@/db/schema";
+import { isServerAdminAuthenticated } from "@/lib/auth";
 
 function sanitizeId(id: string): string {
   return id.replace(/[^a-zA-Z0-9-_]/g, "").slice(0, 80);
 }
 
-export async function GET(req: NextRequest) {
-  if (!isRequestAdminAuthenticated(req)) {
+function parseJsonArray(raw: string): string[] {
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function GET() {
+  if (!(await isServerAdminAuthenticated())) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
 
   try {
-    const draftsDir = ensureDraftsDir();
-    const files = fs.readdirSync(draftsDir).filter((f) => f.endsWith(".json"));
-    const drafts: DraftDocument[] = files
-      .map((file) => {
-        try {
-          const raw = fs.readFileSync(path.join(draftsDir, file), "utf8");
-          return JSON.parse(raw) as DraftDocument;
-        } catch {
-          return null;
-        }
-      })
-      .filter((d): d is DraftDocument => d !== null)
-      .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+    const db = await ensureDbReady();
+    const rows = await db
+      .select()
+      .from(drafts)
+      .orderBy(desc(drafts.updatedAt));
 
-    return NextResponse.json({ drafts });
+    const list: DraftDocument[] = rows.map((row) => ({
+      id: row.id,
+      type: row.type === "project" ? "project" : "post",
+      editingSlug: row.editingSlug || undefined,
+      title: row.title,
+      subtitle: row.subtitle,
+      tags: parseJsonArray(row.tags),
+      accent: (row.accent as AccentTone) || "emerald",
+      coverImage: row.coverImage || undefined,
+      source: row.source || undefined,
+      originalUrl: row.originalUrl || undefined,
+      status: row.status,
+      repoUrl: row.repoUrl,
+      demoUrl: row.demoUrl,
+      featured: Boolean(row.featured),
+      content: row.content,
+      updatedAt: row.updatedAt,
+    }));
+
+    return NextResponse.json({ drafts: list });
   } catch {
     return NextResponse.json({ drafts: [] });
   }
 }
 
 export async function POST(req: NextRequest) {
-  if (!isRequestAdminAuthenticated(req)) {
+  if (!(await isServerAdminAuthenticated())) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
 
@@ -59,8 +68,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "ID de rascunho inválido" }, { status: 400 });
     }
 
-    const draftsDir = ensureDraftsDir();
-
+    const db = await ensureDbReady();
+    const now = new Date().toISOString();
     const draft: DraftDocument = {
       id: safeId,
       type: body.type === "project" ? "project" : "post",
@@ -69,16 +78,57 @@ export async function POST(req: NextRequest) {
       subtitle: String(body.subtitle ?? ""),
       tags: Array.isArray(body.tags) ? body.tags.map(String) : [],
       accent: body.accent || "emerald",
+      coverImage: body.coverImage ? String(body.coverImage) : undefined,
+      source: body.source ? String(body.source) : undefined,
+      originalUrl: body.originalUrl ? String(body.originalUrl) : undefined,
       status: String(body.status ?? "Em produção"),
       repoUrl: String(body.repoUrl ?? ""),
       demoUrl: String(body.demoUrl ?? ""),
       featured: Boolean(body.featured),
       content: String(body.content ?? ""),
-      updatedAt: new Date().toISOString(),
+      updatedAt: now,
     };
 
-    const filePath = path.join(draftsDir, `${safeId}.json`);
-    fs.writeFileSync(filePath, JSON.stringify(draft, null, 2), "utf8");
+    await db
+      .insert(drafts)
+      .values({
+        id: draft.id,
+        type: draft.type,
+        editingSlug: draft.editingSlug ?? null,
+        title: draft.title,
+        subtitle: draft.subtitle,
+        tags: JSON.stringify(draft.tags),
+        accent: draft.accent,
+        coverImage: draft.coverImage ?? null,
+        source: draft.source ?? null,
+        originalUrl: draft.originalUrl ?? null,
+        status: draft.status,
+        repoUrl: draft.repoUrl,
+        demoUrl: draft.demoUrl,
+        featured: draft.featured,
+        content: draft.content,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: drafts.id,
+        set: {
+          type: draft.type,
+          editingSlug: draft.editingSlug ?? null,
+          title: draft.title,
+          subtitle: draft.subtitle,
+          tags: JSON.stringify(draft.tags),
+          accent: draft.accent,
+          coverImage: draft.coverImage ?? null,
+          source: draft.source ?? null,
+          originalUrl: draft.originalUrl ?? null,
+          status: draft.status,
+          repoUrl: draft.repoUrl,
+          demoUrl: draft.demoUrl,
+          featured: draft.featured,
+          content: draft.content,
+          updatedAt: now,
+        },
+      });
 
     return NextResponse.json({ ok: true, draft });
   } catch (err) {
@@ -90,7 +140,7 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  if (!isRequestAdminAuthenticated(req)) {
+  if (!(await isServerAdminAuthenticated())) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
 
@@ -101,10 +151,8 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "ID inválido" }, { status: 400 });
     }
 
-    const filePath = path.join(getDraftsDir(), `${safeId}.json`);
-    if (fs.existsSync(filePath)) {
-      fs.unlinkSync(filePath);
-    }
+    const db = await ensureDbReady();
+    await db.delete(drafts).where(eq(drafts.id, safeId));
 
     return NextResponse.json({ ok: true });
   } catch {

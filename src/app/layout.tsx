@@ -1,7 +1,9 @@
+import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { Inter, Newsreader, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
-import { siteConfig } from "@/lib/site";
+import { getSiteProfile } from "@/lib/profile";
+import { isServerAdminAuthenticated } from "@/lib/auth";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 
@@ -24,13 +26,16 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: `${siteConfig.brand} — Artigos & Projetos`,
-    template: `%s · ${siteConfig.brand}`,
-  },
-  description: siteConfig.tagline,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const profile = await getSiteProfile();
+  return {
+    title: {
+      default: `${profile.brand} — Artigos & Projetos`,
+      template: `%s · ${profile.brand}`,
+    },
+    description: profile.tagline,
+  };
+}
 
 const themeInitScript = `
   (function() {
@@ -46,11 +51,16 @@ const themeInitScript = `
   })();
 `;
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const [profile, isAdmin] = await Promise.all([
+    getSiteProfile(),
+    isServerAdminAuthenticated(),
+  ]);
+
   return (
     <html
       lang="pt-BR"
@@ -61,9 +71,11 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="min-h-full flex flex-col bg-[var(--bg-page)] text-[var(--text-primary)]">
-        <Navbar />
-        <main className="flex-1">{children}</main>
-        <Footer />
+        <ClerkProvider>
+          <Navbar brand={profile.brand} isAdmin={isAdmin} />
+          <main className="flex-1">{children}</main>
+          <Footer profile={profile} isAdmin={isAdmin} />
+        </ClerkProvider>
       </body>
     </html>
   );

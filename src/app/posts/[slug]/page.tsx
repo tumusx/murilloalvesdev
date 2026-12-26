@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowLeft, Clock, PenSquare } from "lucide-react";
+import { ArrowLeft, Clock, ExternalLink, PenSquare } from "lucide-react";
 import {
   formatDatePtBr,
   getAllPosts,
   getPostBySlug,
 } from "@/lib/content";
-import { siteConfig } from "@/lib/site";
+import { getSiteProfile } from "@/lib/profile";
 import { isServerAdminAuthenticated } from "@/lib/auth";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import {
@@ -27,7 +27,7 @@ export async function generateMetadata({
   params,
 }: PostPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const post = getPostBySlug(slug);
+  const post = await getPostBySlug(slug);
   if (!post) return { title: "Artigo não encontrado" };
 
   return {
@@ -38,15 +38,18 @@ export async function generateMetadata({
 
 export default async function PostPage({ params }: PostPageProps) {
   const { slug } = await params;
-  const post = getPostBySlug(slug);
+  const post = await getPostBySlug(slug);
 
   if (!post) {
     notFound();
   }
 
-  const allPosts = getAllPosts();
+  const [allPosts, canEdit, profile] = await Promise.all([
+    getAllPosts(),
+    isServerAdminAuthenticated(),
+    getSiteProfile(),
+  ]);
   const related = allPosts.filter((p) => p.slug !== post.slug).slice(0, 2);
-  const canEdit = await isServerAdminAuthenticated();
 
   return (
     <>
@@ -88,14 +91,18 @@ export default async function PostPage({ params }: PostPageProps) {
 
           {/* Author Strip */}
           <div className="mt-7 flex items-center gap-3.5">
-            <AuthorAvatar size="sm" />
+            <AuthorAvatar
+              size="sm"
+              avatarUrl={profile.avatarUrl}
+              alt={profile.fullName}
+            />
             <div className="text-sm">
               <div className="flex items-center gap-2">
                 <span className="font-medium text-[var(--text-primary)]">
-                  {siteConfig.authorName}
+                  {profile.authorName}
                 </span>
                 <span className="text-xs text-[var(--accent)]">
-                  {siteConfig.handle}
+                  {profile.handle}
                 </span>
               </div>
               <div className="mt-0.5 flex items-center gap-2 text-xs text-[var(--text-secondary)]">
@@ -114,12 +121,21 @@ export default async function PostPage({ params }: PostPageProps) {
           </div>
         </header>
 
-        {/* Subtle Editorial Cover */}
+        {/* Editorial Cover */}
         <div className="my-9">
-          <CoverArtwork
-            accent={post.coverAccent}
-            label={`${siteConfig.brand} · ${post.tags[0] || "Artigo"}`}
-          />
+          {post.coverImage ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={post.coverImage}
+              alt={post.title}
+              className="max-h-[420px] w-full rounded-xl border border-[var(--border-subtle)] object-cover bg-[var(--bg-subtle)]"
+            />
+          ) : (
+            <CoverArtwork
+              accent={post.coverAccent}
+              label={`${profile.brand} · ${post.tags[0] || "Artigo"}`}
+            />
+          )}
         </div>
 
         {/* Markdown Article Body */}
@@ -127,16 +143,30 @@ export default async function PostPage({ params }: PostPageProps) {
           <MarkdownRenderer content={post.content} />
         </div>
 
-        {/* Tags */}
-        <div className="mt-12 flex flex-wrap gap-2">
-          {post.tags.map((tag) => (
-            <span
-              key={tag}
-              className="rounded-full bg-[var(--bg-subtle)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-secondary)]"
+        {/* Tags & Original Source */}
+        <div className="mt-12 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap gap-2">
+            {post.tags.map((tag) => (
+              <span
+                key={tag}
+                className="rounded-full bg-[var(--bg-subtle)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-secondary)]"
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
+
+          {post.source && post.originalUrl && (
+            <a
+              href={post.originalUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--accent)]"
             >
-              {tag}
-            </span>
-          ))}
+              <span>Publicado originalmente no {post.source}</span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          )}
         </div>
 
         {/* Bottom Interactions */}
@@ -147,16 +177,20 @@ export default async function PostPage({ params }: PostPageProps) {
         {/* Author Bio Footer */}
         <section className="mt-10 rounded-2xl bg-[var(--bg-subtle)] p-6">
           <div className="flex items-start gap-4">
-            <AuthorAvatar size="md" />
+            <AuthorAvatar
+              size="md"
+              avatarUrl={profile.avatarUrl}
+              alt={profile.fullName}
+            />
             <div>
               <p className="text-xs font-mono uppercase tracking-wider text-[var(--accent)]">
                 Escrito por
               </p>
               <h2 className="mt-0.5 text-base font-semibold text-[var(--text-primary)]">
-                {siteConfig.authorName}
+                {profile.authorName}
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
-                {siteConfig.bio}
+                {profile.bio}
               </p>
             </div>
           </div>
@@ -166,7 +200,7 @@ export default async function PostPage({ params }: PostPageProps) {
         {related.length > 0 && (
           <section className="mt-14 border-t border-[var(--border-subtle)] pt-10">
             <h2 className="mb-6 text-sm font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-              Continue lendo em {siteConfig.brand}
+              Continue lendo em {profile.brand}
             </h2>
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
               {related.map((item) => (

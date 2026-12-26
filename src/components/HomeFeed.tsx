@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 import type { PostMeta, ProjectMeta } from "@/lib/content";
-import { siteConfig } from "@/lib/site";
+import { siteConfig, type SiteProfile } from "@/lib/site";
 import { CoverArtwork } from "@/components/CoverArtwork";
 import { AuthorAvatar } from "@/components/AuthorAvatar";
 
@@ -40,9 +40,17 @@ interface HomeFeedProps {
   posts: (PostMeta & { formattedDate: string })[];
   projects: ProjectMeta[];
   tags: string[];
+  profile?: SiteProfile;
+  isAdmin?: boolean;
 }
 
-export function HomeFeed({ posts, projects, tags }: HomeFeedProps) {
+export function HomeFeed({
+  posts,
+  projects,
+  tags,
+  profile = siteConfig,
+  isAdmin = false,
+}: HomeFeedProps) {
   const [selectedTag, setSelectedTag] = useState<string>("Todos");
   const [query, setQuery] = useState("");
   const bookmarksRaw = useSyncExternalStore(
@@ -103,13 +111,13 @@ export function HomeFeed({ posts, projects, tags }: HomeFeedProps) {
       <section className="border-b border-[var(--border-subtle)] py-10 sm:py-12">
         <div className="max-w-2xl">
           <p className="font-mono text-xs uppercase tracking-widest text-[var(--accent)]">
-            {siteConfig.handle} · {siteConfig.role}
+            {profile.handle} · {profile.role}
           </p>
           <h1 className="mt-3 font-serif text-4xl font-medium tracking-tight text-[var(--text-primary)] sm:text-5xl">
-            Engenharia mobile, arquitetura limpa e os projetos que estou construindo.
+            {profile.homeTitle}
           </h1>
           <p className="mt-4 text-base leading-relaxed text-[var(--text-secondary)]">
-            {siteConfig.bio}
+            {profile.bio}
           </p>
         </div>
       </section>
@@ -174,17 +182,23 @@ export function HomeFeed({ posts, projects, tags }: HomeFeedProps) {
           {posts.length === 0 ? (
             <div className="rounded-xl border border-dashed border-[var(--border-subtle)] p-12 text-center">
               <p className="font-serif text-2xl text-[var(--text-primary)]">
-                Seu espaço está pronto para o primeiro artigo
+                {isAdmin
+                  ? "Seu espaço está pronto para o primeiro artigo"
+                  : "Novos artigos em breve."}
               </p>
-              <p className="mt-2 text-sm text-[var(--text-secondary)]">
-                Comece a escrever no editor com salvamento automático de rascunho e publique aqui quando estiver pronto.
-              </p>
-              <Link
-                href="/escrever"
-                className="mt-5 inline-flex items-center gap-2 rounded-full bg-[var(--accent)] px-5 py-2 text-xs font-medium text-white transition-colors hover:bg-[var(--accent-hover)] dark:text-zinc-950"
-              >
-                Escrever primeiro artigo
-              </Link>
+              {isAdmin && (
+                <>
+                  <p className="mt-2 text-sm text-[var(--text-secondary)]">
+                    Comece a escrever no editor com salvamento automático de rascunho e publique aqui quando estiver pronto.
+                  </p>
+                  <Link
+                    href="/escrever"
+                    className="mt-5 inline-flex items-center gap-2 rounded-full bg-[var(--accent)] px-5 py-2 text-xs font-medium text-white transition-colors hover:bg-[var(--accent-hover)] dark:text-zinc-950"
+                  >
+                    Escrever primeiro artigo
+                  </Link>
+                </>
+              )}
             </div>
           ) : filteredPosts.length === 0 ? (
             <div className="rounded-xl border border-dashed border-[var(--border-subtle)] p-10 text-center">
@@ -215,12 +229,24 @@ export function HomeFeed({ posts, projects, tags }: HomeFeedProps) {
                   <article key={post.slug} className="py-7 first:pt-2">
                     {/* Meta row */}
                     <div className="mb-2.5 flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-                      <AuthorAvatar size="xs" />
+                      <AuthorAvatar
+                        size="xs"
+                        avatarUrl={profile.avatarUrl}
+                        alt={profile.fullName}
+                      />
                       <span className="font-medium text-[var(--text-primary)]">
-                        {siteConfig.authorName}
+                        {profile.authorName}
                       </span>
                       <span>·</span>
                       <time dateTime={post.date}>{post.formattedDate}</time>
+                      {post.source && (
+                        <>
+                          <span>·</span>
+                          <span className="font-mono text-[11px] text-[var(--text-secondary)]">
+                            {post.source}
+                          </span>
+                        </>
+                      )}
                       {post.featured && (
                         <>
                           <span>·</span>
@@ -284,14 +310,23 @@ export function HomeFeed({ posts, projects, tags }: HomeFeedProps) {
 
                       <Link
                         href={`/posts/${post.slug}`}
-                        className="hidden sm:block"
+                        className="hidden sm:block shrink-0"
                         tabIndex={-1}
                       >
-                        <CoverArtwork
-                          accent={post.coverAccent}
-                          label={post.tags[0] || "Artigo"}
-                          compact
-                        />
+                        {post.coverImage ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={post.coverImage}
+                            alt={post.title}
+                            className="h-24 w-28 sm:h-28 sm:w-40 rounded-lg border border-[var(--border-subtle)] object-cover bg-[var(--bg-subtle)]"
+                          />
+                        ) : (
+                          <CoverArtwork
+                            accent={post.coverAccent}
+                            label={post.tags[0] || "Artigo"}
+                            compact
+                          />
+                        )}
                       </Link>
                     </div>
                   </article>
@@ -324,12 +359,14 @@ export function HomeFeed({ posts, projects, tags }: HomeFeedProps) {
                   <p className="text-xs text-[var(--text-secondary)]">
                     Nenhum projeto publicado ainda.
                   </p>
-                  <Link
-                    href="/escrever?new=project"
-                    className="mt-3 inline-block text-xs font-medium text-[var(--accent)] hover:underline"
-                  >
-                    + Adicionar projeto
-                  </Link>
+                  {isAdmin && (
+                    <Link
+                      href="/escrever?new=project"
+                      className="mt-3 inline-block text-xs font-medium text-[var(--accent)] hover:underline"
+                    >
+                      + Adicionar projeto
+                    </Link>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -398,18 +435,22 @@ export function HomeFeed({ posts, projects, tags }: HomeFeedProps) {
             {/* Compact Author Card */}
             <section className="rounded-xl bg-[var(--bg-subtle)] p-5">
               <div className="flex items-center gap-3">
-                <AuthorAvatar size="sm" />
+                <AuthorAvatar
+                  size="sm"
+                  avatarUrl={profile.avatarUrl}
+                  alt={profile.fullName}
+                />
                 <div>
                   <p className="text-sm font-semibold text-[var(--text-primary)]">
-                    {siteConfig.fullName}
+                    {profile.fullName}
                   </p>
                   <p className="text-xs text-[var(--text-secondary)]">
-                    {siteConfig.role} · {siteConfig.company}
+                    {profile.role} · {profile.company}
                   </p>
                 </div>
               </div>
               <p className="mt-3 text-xs leading-relaxed text-[var(--text-secondary)]">
-                {siteConfig.bio}
+                {profile.bio}
               </p>
               <div className="mt-4 flex flex-wrap items-center gap-3 text-xs font-medium">
                 <Link
@@ -418,33 +459,45 @@ export function HomeFeed({ posts, projects, tags }: HomeFeedProps) {
                 >
                   Sobre mim
                 </Link>
-                <span className="text-[var(--border-subtle)]">·</span>
-                <a
-                  href={siteConfig.links.github}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-[var(--text-primary)] hover:underline"
-                >
-                  GitHub
-                </a>
-                <span className="text-[var(--border-subtle)]">·</span>
-                <a
-                  href={siteConfig.links.linkedin}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-[var(--text-primary)] hover:underline"
-                >
-                  LinkedIn
-                </a>
-                <span className="text-[var(--border-subtle)]">·</span>
-                <a
-                  href={siteConfig.links.youtube}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-[var(--text-primary)] hover:underline"
-                >
-                  YouTube
-                </a>
+                {profile.links.github && (
+                  <>
+                    <span className="text-[var(--border-subtle)]">·</span>
+                    <a
+                      href={profile.links.github}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[var(--text-primary)] hover:underline"
+                    >
+                      GitHub
+                    </a>
+                  </>
+                )}
+                {profile.links.linkedin && (
+                  <>
+                    <span className="text-[var(--border-subtle)]">·</span>
+                    <a
+                      href={profile.links.linkedin}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[var(--text-primary)] hover:underline"
+                    >
+                      LinkedIn
+                    </a>
+                  </>
+                )}
+                {profile.links.youtube && (
+                  <>
+                    <span className="text-[var(--border-subtle)]">·</span>
+                    <a
+                      href={profile.links.youtube}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[var(--text-primary)] hover:underline"
+                    >
+                      YouTube
+                    </a>
+                  </>
+                )}
               </div>
             </section>
           </div>

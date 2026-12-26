@@ -1,26 +1,35 @@
+# murilloalvesdev — Fly.io deploy config (Turso + Clerk, stateless)
 app = "murilloalvesdev"
-primary_region = "iad"
+primary_region = "gru"
+kill_signal = "SIGINT"
+kill_timeout = "30s"
 
 [build]
+  dockerfile = "Dockerfile"
 
 [env]
+  PORT = "8080"
   NODE_ENV = "production"
-  CONTENT_DIR = "/data/content"
-  PORT = "3000"
-
-[mounts]
-  source = "content_data"
-  destination = "/data"
+  NEXT_PUBLIC_CLERK_SIGN_IN_URL = "/sign-in"
+  NEXT_PUBLIC_CLERK_SIGN_UP_URL = "/sign-up"
 
 [http_service]
-  internal_port = 3000
+  internal_port = 8080
   force_https = true
   auto_stop_machines = "stop"
   auto_start_machines = true
   min_machines_running = 0
-  processes = ["app"]
+
+  [http_service.concurrency]
+    type = "requests"
+    hard_limit = 100
+    soft_limit = 50
 
 [[vm]]
+  size = "shared-cpu-1x"
   memory = "512mb"
   cpu_kind = "shared"
   cpus = 1
+
+[deploy]
+  strategy = "immediate"

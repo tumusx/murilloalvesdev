@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Bold,
@@ -14,17 +15,19 @@ import {
   FolderGit2,
   Heading2,
   Heading3,
+  ImagePlus,
   Italic,
+  LayoutDashboard,
   Link2,
   List,
   Loader2,
-  LogOut,
   PanelLeft,
   Plus,
   Quote,
   Send,
   Settings2,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import type { AccentTone, PostMeta, ProjectMeta } from "@/lib/content";
@@ -34,6 +37,7 @@ import {
   type ContentType,
   type DraftDocument,
 } from "@/lib/markdown-serializer";
+import { uploadImageFile } from "@/lib/image-upload";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 
 const LOCAL_DRAFTS_KEY = "murilloalvesdev-local-drafts-v1";
@@ -44,7 +48,6 @@ type SaveStatus = "idle" | "saving" | "saved" | "error";
 interface WriteEditorProps {
   publishedPosts: PostMeta[];
   publishedProjects: ProjectMeta[];
-  authEnabled?: boolean;
 }
 
 function createBlankDraft(type: ContentType = "post"): DraftDocument {
@@ -108,7 +111,6 @@ const ACCENTS: { id: AccentTone; label: string; dot: string }[] = [
 export function WriteEditor({
   publishedPosts,
   publishedProjects,
-  authEnabled = false,
 }: WriteEditorProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -126,12 +128,16 @@ export function WriteEditor({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [uploadingInline, setUploadingInline] = useState(false);
   const [feedback, setFeedback] = useState<{
     kind: "error" | "success";
     text: string;
   } | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const coverInputRef = useRef<HTMLInputElement | null>(null);
+  const inlineImageInputRef = useRef<HTMLInputElement | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const loadDraftIntoEditor = useCallback((target: DraftDocument) => {
@@ -231,6 +237,9 @@ export function WriteEditor({
                 subtitle: item.subtitle || "",
                 tags: Array.isArray(item.tags) ? item.tags : [],
                 accent: item.coverAccent || "emerald",
+                coverImage: item.coverImage || "",
+                source: item.source || undefined,
+                originalUrl: item.originalUrl || undefined,
                 status: "Em produção",
                 repoUrl: "",
                 demoUrl: "",
@@ -458,6 +467,51 @@ export function WriteEditor({
     URL.revokeObjectURL(url);
   };
 
+  const handleCoverUpload = async (file: File | undefined) => {
+    if (!file) return;
+    setUploadingCover(true);
+    setFeedback(null);
+    try {
+      const uploaded = await uploadImageFile(file, { maxDimension: 1600 });
+      updateDoc("coverImage", uploaded.url);
+      setFeedback({
+        kind: "success",
+        text: "Imagem de capa enviada com sucesso!",
+      });
+    } catch (err) {
+      setFeedback({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Falha ao enviar capa.",
+      });
+    } finally {
+      setUploadingCover(false);
+      if (coverInputRef.current) coverInputRef.current.value = "";
+    }
+  };
+
+  const handleInlineImageUpload = async (file: File | undefined) => {
+    if (!file) return;
+    setUploadingInline(true);
+    setFeedback(null);
+    try {
+      const uploaded = await uploadImageFile(file, { maxDimension: 1400 });
+      const alt = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ") || "imagem";
+      insertMarkdown(`\n![${alt}](${uploaded.url})\n`, "", "");
+      setFeedback({
+        kind: "success",
+        text: "Imagem inserida no artigo!",
+      });
+    } catch (err) {
+      setFeedback({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Falha ao enviar imagem.",
+      });
+    } finally {
+      setUploadingInline(false);
+      if (inlineImageInputRef.current) inlineImageInputRef.current.value = "";
+    }
+  };
+
   const words = useMemo(() => countWords(doc.content), [doc.content]);
   const readingMinutes = Math.max(1, Math.ceil(words / 200));
   const targetSlug =
@@ -483,6 +537,14 @@ export function WriteEditor({
                 </span>
               )}
             </button>
+
+            <Link
+              href="/admin"
+              className="hidden items-center gap-1.5 rounded-full border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--text-primary)] hover:text-[var(--text-primary)] sm:inline-flex"
+            >
+              <LayoutDashboard className="h-3.5 w-3.5" />
+              <span>Admin</span>
+            </Link>
 
             <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
               {doc.editingSlug && (
@@ -579,20 +641,6 @@ export function WriteEditor({
               )}
               <span>{doc.editingSlug ? "Atualizar na base" : "Publicar"}</span>
             </button>
-
-            {authEnabled && (
-              <button
-                type="button"
-                onClick={async () => {
-                  await fetch("/api/auth", { method: "DELETE" });
-                  router.refresh();
-                }}
-                title="Sair do editor"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-subtle)] text-[var(--text-secondary)] transition-colors hover:border-[var(--text-primary)] hover:text-[var(--text-primary)] cursor-pointer"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-              </button>
-            )}
           </div>
         </div>
       </div>
@@ -700,6 +748,69 @@ export function WriteEditor({
                 </div>
               </div>
             </div>
+
+            {doc.type === "post" && (
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="block text-xs font-medium text-[var(--text-primary)]">
+                    Capa do artigo (imagem)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      ref={coverInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      className="hidden"
+                      onChange={(e) => handleCoverUpload(e.target.files?.[0])}
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingCover}
+                      onClick={() => coverInputRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1 text-[11px] font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--text-primary)] disabled:opacity-60 cursor-pointer"
+                    >
+                      {uploadingCover ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Upload className="h-3 w-3" />
+                      )}
+                      <span>{uploadingCover ? "Enviando..." : "Enviar imagem"}</span>
+                    </button>
+                    {doc.coverImage && (
+                      <button
+                        type="button"
+                        onClick={() => updateDoc("coverImage", "")}
+                        className="rounded-full px-2 py-1 text-[11px] text-rose-600 hover:bg-rose-500/10 dark:text-rose-400 cursor-pointer"
+                      >
+                        Remover capa
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
+                  {doc.coverImage ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={doc.coverImage}
+                      alt="Prévia da capa"
+                      className="h-20 w-36 shrink-0 rounded-lg border border-[var(--border-subtle)] object-cover bg-[var(--bg-subtle)]"
+                    />
+                  ) : (
+                    <div className="flex h-20 w-36 shrink-0 items-center justify-center rounded-lg border border-dashed border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[10px] text-[var(--text-secondary)]">
+                      Sem imagem
+                    </div>
+                  )}
+                  <input
+                    type="text"
+                    value={doc.coverImage || ""}
+                    onChange={(e) => updateDoc("coverImage", e.target.value)}
+                    placeholder="Cole a URL da imagem ou clique em Enviar imagem..."
+                    className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:bg-[var(--bg-page)] focus:outline-none"
+                  />
+                </div>
+              </div>
+            )}
 
             {doc.type === "project" && (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -1050,6 +1161,30 @@ export function WriteEditor({
                   className="rounded-md p-1.5 hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
                 >
                   <Link2 className="h-4 w-4" />
+                </button>
+                <span className="mx-1 h-4 w-px bg-[var(--border-subtle)]" />
+                <input
+                  ref={inlineImageInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  className="hidden"
+                  onChange={(e) => handleInlineImageUpload(e.target.files?.[0])}
+                />
+                <button
+                  type="button"
+                  disabled={uploadingInline}
+                  onClick={() => inlineImageInputRef.current?.click()}
+                  title="Enviar e inserir imagem no artigo"
+                  className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:opacity-60 cursor-pointer"
+                >
+                  {uploadingInline ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <ImagePlus className="h-4 w-4" />
+                  )}
+                  <span className="hidden sm:inline">
+                    {uploadingInline ? "Enviando..." : "Imagem"}
+                  </span>
                 </button>
               </div>
 

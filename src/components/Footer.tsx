@@ -1,7 +1,15 @@
 import Link from "next/link";
-import { siteConfig } from "@/lib/site";
+import { siteConfig, type SiteProfile } from "@/lib/site";
 
-export function Footer() {
+interface FooterProps {
+  profile?: SiteProfile;
+  isAdmin?: boolean;
+}
+
+export function Footer({
+  profile = siteConfig,
+  isAdmin = false,
+}: FooterProps) {
   const year = new Date().getFullYear();
 
   return (
@@ -12,10 +20,10 @@ export function Footer() {
             href="/"
             className="font-serif text-lg font-semibold text-[var(--text-primary)]"
           >
-            {siteConfig.brand}
+            {profile.brand}
           </Link>
           <p className="mt-1 text-xs">
-            © {year} {siteConfig.authorName}. Escrito com calma e código limpo.
+            © {year} {profile.authorName}. Escrito com calma e código limpo.
           </p>
         </div>
 
@@ -29,33 +37,46 @@ export function Footer() {
           <Link href="/sobre" className="transition-colors hover:text-[var(--text-primary)]">
             Sobre
           </Link>
-          <Link href="/escrever" className="transition-colors hover:text-[var(--text-primary)]">
-            Escrever
-          </Link>
-          <a
-            href={siteConfig.links.github}
-            target="_blank"
-            rel="noreferrer"
-            className="transition-colors hover:text-[var(--text-primary)]"
-          >
-            GitHub
-          </a>
-          <a
-            href={siteConfig.links.linkedin}
-            target="_blank"
-            rel="noreferrer"
-            className="transition-colors hover:text-[var(--text-primary)]"
-          >
-            LinkedIn
-          </a>
-          <a
-            href={siteConfig.links.youtube}
-            target="_blank"
-            rel="noreferrer"
-            className="transition-colors hover:text-[var(--text-primary)]"
-          >
-            YouTube
-          </a>
+          {isAdmin && (
+            <>
+              <Link href="/admin" className="transition-colors hover:text-[var(--text-primary)]">
+                Admin
+              </Link>
+              <Link href="/escrever" className="transition-colors hover:text-[var(--text-primary)]">
+                Escrever
+              </Link>
+            </>
+          )}
+          {profile.links.github && (
+            <a
+              href={profile.links.github}
+              target="_blank"
+              rel="noreferrer"
+              className="transition-colors hover:text-[var(--text-primary)]"
+            >
+              GitHub
+            </a>
+          )}
+          {profile.links.linkedin && (
+            <a
+              href={profile.links.linkedin}
+              target="_blank"
+              rel="noreferrer"
+              className="transition-colors hover:text-[var(--text-primary)]"
+            >
+              LinkedIn
+            </a>
+          )}
+          {profile.links.youtube && (
+            <a
+              href={profile.links.youtube}
+              target="_blank"
+              rel="noreferrer"
+              className="transition-colors hover:text-[var(--text-primary)]"
+            >
+              YouTube
+            </a>
+          )}
         </div>
       </div>
     </footer>

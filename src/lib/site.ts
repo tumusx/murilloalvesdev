@@ -19,7 +19,35 @@ export interface ExpertiseGroup {
   items: string[];
 }
 
-export const siteConfig = {
+export interface SiteLinks {
+  github: string;
+  linkedin: string;
+  youtube: string;
+  email?: string;
+}
+
+export interface SiteProfile {
+  brand: string;
+  authorName: string;
+  fullName: string;
+  handle: string;
+  githubHandle: string;
+  company: string;
+  role: string;
+  headline: string;
+  homeTitle: string;
+  avatarUrl: string;
+  location: string;
+  tagline: string;
+  bio: string;
+  aboutParagraphs: string[];
+  links: SiteLinks;
+  expertise: ExpertiseGroup[];
+  experience: ExperienceItem[];
+  education: EducationItem[];
+}
+
+export const siteConfig: SiteProfile = {
   brand: "murilloalvesdev",
   authorName: "Murillo Alves",
   fullName: "Murillo Alves da Silva",
@@ -29,34 +57,74 @@ export const siteConfig = {
   role: "Engenheiro Mobile · Android, iOS & KMP",
   headline:
     "Engenheiro Mobile especializado em Kotlin, Kotlin Multiplatform (KMP/CMP), Jetpack Compose, SwiftUI e arquiteturas escaláveis.",
+  homeTitle:
+    "Engenharia mobile, arquitetura limpa e os projetos que estou construindo.",
   avatarUrl: "https://avatars.githubusercontent.com/u/72824080?v=4",
   location: "São Paulo, Brasil",
   tagline:
     "Artigos sobre engenharia mobile, Kotlin, KMP, arquitetura limpa, modularização e os projetos que estou construindo.",
   bio: "Engenheiro de Software Mobile na Stone, com experiência em aplicativos nativos e multiplataforma em escala. Especializado em Kotlin, KMP/CMP e Jetpack Compose, com foco em Clean Architecture, modularização e entrega contínua.",
+  aboutParagraphs: [
+    "Sou engenheiro mobile com sólida experiência no desenvolvimento de aplicativos Android nativos e multiplataforma em escala. Atuo atualmente como Engenheiro de Software na Stone, trabalhando com produtos financeiros de alto impacto usando Kotlin, Kotlin Multiplatform (KMP/CMP), Jetpack Compose, Swift/SwiftUI e React Native.",
+    "Tenho foco constante em arquiteturas limpas, modularização (Vertical e Horizontal Slice), testes automatizados (TDD e snapshot) e entrega contínua — buscando sempre equilibrar qualidade de código, escalabilidade e ótima experiência para quem usa o app.",
+    "Além do código no dia a dia, também compartilho conteúdo técnico em artigos sobre arquitetura e modularização mobile e no meu canal no YouTube. O murilloalvesdev é o meu espaço independente para concentrar esses textos e os projetos que venho construindo.",
+  ],
   links: {
     github: "https://github.com/tumusx",
     linkedin: "https://www.linkedin.com/in/murilloalves/",
     youtube: "https://www.youtube.com/channel/UCU5FV-Z4JxwqCW5mTsbOwEQ",
+    email: "",
   },
   expertise: [
     {
       title: "Mobile Nativo",
-      items: ["Kotlin", "Jetpack Compose", "Android", "Swift", "SwiftUI", "Coroutines / Flow", "MVVM / MVI"],
+      items: [
+        "Kotlin",
+        "Jetpack Compose",
+        "Android",
+        "Swift",
+        "SwiftUI",
+        "Coroutines / Flow",
+        "MVVM / MVI",
+      ],
     },
     {
       title: "Cross-Platform",
-      items: ["Kotlin Multiplatform (KMP/CMP)", "Flutter", "Dart", "React Native"],
+      items: [
+        "Kotlin Multiplatform (KMP/CMP)",
+        "Flutter",
+        "Dart",
+        "React Native",
+      ],
     },
     {
       title: "Arquitetura & Qualidade",
-      items: ["Clean Architecture", "Modularização (Vertical & Horizontal Slice)", "TDD", "Testes Unitários & Snapshot", "Koin", "Dagger", "Ktor"],
+      items: [
+        "Clean Architecture",
+        "Modularização (Vertical & Horizontal Slice)",
+        "TDD",
+        "Testes Unitários & Snapshot",
+        "Koin",
+        "Dagger",
+        "Ktor",
+      ],
     },
     {
       title: "CI/CD, Cloud & Web",
-      items: ["GitHub Actions", "GitLab CI/CD", "Bitrise", "Fastlane", "Firebase", "AWS (S3, EC2, SNS/SQS)", "RabbitMQ", "TypeScript", "React", "C# .NET"],
+      items: [
+        "GitHub Actions",
+        "GitLab CI/CD",
+        "Bitrise",
+        "Fastlane",
+        "Firebase",
+        "AWS (S3, EC2, SNS/SQS)",
+        "RabbitMQ",
+        "TypeScript",
+        "React",
+        "C# .NET",
+      ],
     },
-  ] as ExpertiseGroup[],
+  ],
   experience: [
     {
       role: "Engenheiro de Software",
@@ -68,7 +136,15 @@ export const siteConfig = {
         "Desenvolvimento com Kotlin, Swift e TypeScript, usando Kotlin Multiplatform (KMP) para compartilhamento de código entre Android e iOS.",
         "Construção de interfaces performáticas com Jetpack Compose, SwiftUI e React Native, com testes unitários e de snapshot.",
       ],
-      tags: ["Kotlin", "KMP", "Swift", "Compose", "SwiftUI", "React Native", "TypeScript"],
+      tags: [
+        "Kotlin",
+        "KMP",
+        "Swift",
+        "Compose",
+        "SwiftUI",
+        "React Native",
+        "TypeScript",
+      ],
     },
     {
       role: "Engenheiro Android",
@@ -80,7 +156,15 @@ export const siteConfig = {
         "Migração e reconstrução de aplicativo em Flutter/Dart para Android Nativo com Kotlin, Jetpack Compose, MVI, Clean Architecture, TDD, Koin e Ktor.",
         "Autenticação OAuth, automação de CI/CD com Bitrise e Firebase App Distribution, além de monitoramento em produção.",
       ],
-      tags: ["Kotlin", "Jetpack Compose", "MVI", "Clean Architecture", "TDD", "Koin", "Bitrise"],
+      tags: [
+        "Kotlin",
+        "Jetpack Compose",
+        "MVI",
+        "Clean Architecture",
+        "TDD",
+        "Koin",
+        "Bitrise",
+      ],
     },
     {
       role: "Engenheiro de Software Android",
@@ -126,18 +210,19 @@ export const siteConfig = {
       ],
       tags: ["QA", "Homologação", "Testes"],
     },
-  ] as ExperienceItem[],
+  ],
   education: [
     {
       institution: "Universidade Federal de Goiás (UFG)",
       degree: "Pós-graduação em Data Science e Estatística Aplicada",
       period: "Abr 2026 – Set 2027",
-      focus: "Data Science, Probabilidade, Inteligência Artificial, Pesquisa Operacional e Estatística.",
+      focus:
+        "Data Science, Probabilidade, Inteligência Artificial, Pesquisa Operacional e Estatística.",
     },
     {
       institution: "Instituto Federal de Goiás (IFG) — Câmpus Goiânia",
       degree: "Bacharelado em Sistemas de Informação",
       period: "Fev 2020 – Dez 2023",
     },
-  ] as EducationItem[],
+  ],
 };

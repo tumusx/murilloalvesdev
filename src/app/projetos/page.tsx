@@ -4,6 +4,7 @@ import { ArrowUpRight, ExternalLink, Plus } from "lucide-react";
 import { GitHubIcon } from "@/components/SocialIcons";
 import { formatDatePtBr, getAllProjects } from "@/lib/content";
 import { siteConfig } from "@/lib/site";
+import { isServerAdminAuthenticated } from "@/lib/auth";
 import { CoverArtwork } from "@/components/CoverArtwork";
 
 export const dynamic = "force-dynamic";
@@ -13,8 +14,11 @@ export const metadata: Metadata = {
   description: `Projetos e estudos de caso construídos por ${siteConfig.authorName} (${siteConfig.brand}).`,
 };
 
-export default function ProjectsPage() {
-  const projects = getAllProjects();
+export default async function ProjectsPage() {
+  const [projects, isAdmin] = await Promise.all([
+    getAllProjects(),
+    isServerAdminAuthenticated(),
+  ]);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
@@ -32,30 +36,38 @@ export default function ProjectsPage() {
           </p>
         </div>
 
-        <Link
-          href="/escrever?new=project"
-          className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full bg-[var(--text-primary)] px-4 py-2 text-xs font-medium text-[var(--bg-page)] transition-opacity hover:opacity-90 sm:self-auto"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          <span>Adicionar projeto</span>
-        </Link>
+        {isAdmin && (
+          <Link
+            href="/escrever?new=project"
+            className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full bg-[var(--text-primary)] px-4 py-2 text-xs font-medium text-[var(--bg-page)] transition-opacity hover:opacity-90 sm:self-auto"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Adicionar projeto</span>
+          </Link>
+        )}
       </header>
 
       {projects.length === 0 ? (
         <div className="mt-10 rounded-2xl border border-dashed border-[var(--border-subtle)] p-12 text-center">
           <p className="font-serif text-2xl text-[var(--text-primary)]">
-            Nenhum projeto publicado ainda
+            {isAdmin
+              ? "Nenhum projeto publicado ainda"
+              : "Novos projetos serão publicados em breve."}
           </p>
-          <p className="mt-2 text-sm text-[var(--text-secondary)]">
-            Documente seu primeiro projeto com stack, links e estudo de caso direto pelo editor.
-          </p>
-          <Link
-            href="/escrever?new=project"
-            className="mt-5 inline-flex items-center gap-2 rounded-full bg-[var(--accent)] px-5 py-2 text-xs font-medium text-white transition-colors hover:bg-[var(--accent-hover)] dark:text-zinc-950"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Adicionar primeiro projeto</span>
-          </Link>
+          {isAdmin && (
+            <>
+              <p className="mt-2 text-sm text-[var(--text-secondary)]">
+                Documente seu primeiro projeto com stack, links e estudo de caso direto pelo editor.
+              </p>
+              <Link
+                href="/escrever?new=project"
+                className="mt-5 inline-flex items-center gap-2 rounded-full bg-[var(--accent)] px-5 py-2 text-xs font-medium text-white transition-colors hover:bg-[var(--accent-hover)] dark:text-zinc-950"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Adicionar primeiro projeto</span>
+              </Link>
+            </>
+          )}
         </div>
       ) : (
         <div className="mt-10 grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">

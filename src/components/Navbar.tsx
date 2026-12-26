@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { PenSquare, Menu, X } from "lucide-react";
+import { UserButton } from "@clerk/nextjs";
+import { LayoutDashboard, PenSquare, Menu, X } from "lucide-react";
 import { useState } from "react";
 import { siteConfig } from "@/lib/site";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -13,7 +14,15 @@ const navItems = [
   { href: "/sobre", label: "Sobre" },
 ];
 
-export function Navbar() {
+interface NavbarProps {
+  brand?: string;
+  isAdmin?: boolean;
+}
+
+export function Navbar({
+  brand = siteConfig.brand,
+  isAdmin = false,
+}: NavbarProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -30,7 +39,7 @@ export function Navbar() {
             href="/"
             className="group flex items-baseline gap-1 font-serif text-2xl font-semibold tracking-tight text-[var(--text-primary)]"
           >
-            <span>{siteConfig.brand}</span>
+            <span>{brand}</span>
             <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--accent)] transition-transform group-hover:scale-125" />
           </Link>
 
@@ -54,18 +63,34 @@ export function Navbar() {
           </nav>
         </div>
 
-        <div className="flex items-center gap-3">
-          <Link
-            href="/escrever"
-            className={`hidden items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm transition-colors sm:inline-flex ${
-              pathname === "/escrever"
-                ? "bg-[var(--accent)] text-white dark:text-zinc-950 font-medium"
-                : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-            }`}
-          >
-            <PenSquare className="h-4 w-4" />
-            <span>Escrever</span>
-          </Link>
+        <div className="flex items-center gap-2 sm:gap-3">
+          {isAdmin && (
+            <>
+              <Link
+                href="/admin"
+                className={`hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition-colors sm:inline-flex ${
+                  pathname.startsWith("/admin")
+                    ? "bg-[var(--bg-subtle)] font-medium text-[var(--text-primary)]"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                <LayoutDashboard className="h-4 w-4" />
+                <span>Admin</span>
+              </Link>
+              <Link
+                href="/escrever"
+                className={`hidden items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm transition-colors sm:inline-flex ${
+                  pathname === "/escrever"
+                    ? "bg-[var(--accent)] text-white dark:text-zinc-950 font-medium"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                <PenSquare className="h-4 w-4" />
+                <span>Escrever</span>
+              </Link>
+              <UserButton />
+            </>
+          )}
 
           <ThemeToggle />
 
@@ -97,14 +122,31 @@ export function Navbar() {
                 {item.label}
               </Link>
             ))}
-            <Link
-              href="/escrever"
-              onClick={() => setMobileOpen(false)}
-              className="mt-1 inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-3 py-2 text-sm font-medium text-white dark:text-zinc-950"
-            >
-              <PenSquare className="h-4 w-4" />
-              <span>Escrever novo post</span>
-            </Link>
+
+            {isAdmin && (
+              <>
+                <Link
+                  href="/admin"
+                  onClick={() => setMobileOpen(false)}
+                  className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm ${
+                    pathname.startsWith("/admin")
+                      ? "bg-[var(--bg-subtle)] font-medium text-[var(--text-primary)]"
+                      : "text-[var(--text-secondary)]"
+                  }`}
+                >
+                  <LayoutDashboard className="h-4 w-4" />
+                  <span>Painel Admin</span>
+                </Link>
+                <Link
+                  href="/escrever"
+                  onClick={() => setMobileOpen(false)}
+                  className="mt-1 inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-3 py-2 text-sm font-medium text-white dark:text-zinc-950"
+                >
+                  <PenSquare className="h-4 w-4" />
+                  <span>Escrever novo post</span>
+                </Link>
+              </>
+            )}
           </nav>
         </div>
       )}

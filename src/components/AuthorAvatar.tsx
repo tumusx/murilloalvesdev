@@ -2,6 +2,8 @@ import { siteConfig } from "@/lib/site";
 
 interface AuthorAvatarProps {
   size?: "xs" | "sm" | "md" | "lg";
+  avatarUrl?: string;
+  alt?: string;
 }
 
 const sizes = {
@@ -11,12 +13,16 @@ const sizes = {
   lg: "h-16 w-16",
 };
 
-export function AuthorAvatar({ size = "sm" }: AuthorAvatarProps) {
+export function AuthorAvatar({
+  size = "sm",
+  avatarUrl,
+  alt,
+}: AuthorAvatarProps) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={siteConfig.avatarUrl}
-      alt={siteConfig.fullName}
+      src={avatarUrl || siteConfig.avatarUrl}
+      alt={alt || siteConfig.fullName}
       className={`${sizes[size]} shrink-0 rounded-full border border-[var(--border-subtle)] object-cover bg-[var(--bg-subtle)]`}
     />
   );

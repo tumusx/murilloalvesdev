@@ -1,21 +1,18 @@
-import fs from "fs";
-import path from "path";
+import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import {
-  serializeToMarkdown,
-  slugify,
-  type DraftDocument,
-} from "@/lib/markdown-serializer";
-import { getContentRoot, getPostBySlug, getProjectBySlug } from "@/lib/content";
-import { isRequestAdminAuthenticated } from "@/lib/auth";
+import { slugify, type DraftDocument } from "@/lib/markdown-serializer";
+import { getPostBySlug, getProjectBySlug } from "@/lib/content";
+import { ensureDbReady } from "@/db";
+import { drafts, posts, projects } from "@/db/schema";
+import { isServerAdminAuthenticated } from "@/lib/auth";
 
 function sanitizeSlug(value: string): string {
   return value.replace(/[^a-zA-Z0-9-_]/g, "").slice(0, 80);
 }
 
 export async function POST(req: NextRequest) {
-  if (!isRequestAdminAuthenticated(req)) {
+  if (!(await isServerAdminAuthenticated())) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
 
@@ -53,56 +50,117 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Slug inválido." }, { status: 400 });
     }
 
-    const root = getContentRoot();
-    const targetDir = path.join(root, type === "project" ? "projects" : "posts");
-    const draftsDir = path.join(root, "drafts");
+    const db = await ensureDbReady();
+    const now = new Date().toISOString();
+    const today = now.slice(0, 10);
+    const cleanTags = Array.isArray(body.tags)
+      ? body.tags.map((t) => String(t).trim()).filter(Boolean)
+      : [];
 
-    if (!fs.existsSync(targetDir)) {
-      fs.mkdirSync(targetDir, { recursive: true });
+    if (type === "project") {
+      const existing = body.editingSlug ? await getProjectBySlug(slug) : null;
+      const date = existing?.date || today;
+      const tagline = String(body.subtitle || "").trim();
+      const status = String(body.status || "Em produção");
+      const stackJson = JSON.stringify(cleanTags);
+      const repoUrl = String(body.repoUrl || "").trim() || null;
+      const demoUrl = String(body.demoUrl || "").trim() || null;
+      const accent = body.accent || "emerald";
+      const featured = Boolean(body.featured);
+
+      await db
+        .insert(projects)
+        .values({
+          slug,
+          title,
+          tagline,
+          date,
+          status,
+          stack: stackJson,
+          featured,
+          repoUrl,
+          demoUrl,
+          accent,
+          content,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: projects.slug,
+          set: {
+            title,
+            tagline,
+            date,
+            status,
+            stack: stackJson,
+            featured,
+            repoUrl,
+            demoUrl,
+            accent,
+            content,
+            updatedAt: now,
+          },
+        });
+    } else {
+      const existing = body.editingSlug ? await getPostBySlug(slug) : null;
+      const date = existing?.date || today;
+      const subtitle = String(body.subtitle || "").trim();
+      const tagsJson = JSON.stringify(cleanTags.length > 0 ? cleanTags : ["Geral"]);
+      const coverAccent = body.accent || "emerald";
+      const coverImage =
+        body.coverImage !== undefined
+          ? String(body.coverImage).trim() || null
+          : (existing?.coverImage ?? null);
+      const source = body.source || existing?.source || null;
+      const originalUrl = body.originalUrl || existing?.originalUrl || null;
+      const featured = Boolean(body.featured);
+
+      await db
+        .insert(posts)
+        .values({
+          slug,
+          title,
+          subtitle,
+          date,
+          tags: tagsJson,
+          featured,
+          coverAccent,
+          coverImage,
+          source,
+          originalUrl,
+          content,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: posts.slug,
+          set: {
+            title,
+            subtitle,
+            date,
+            tags: tagsJson,
+            featured,
+            coverAccent,
+            coverImage,
+            source,
+            originalUrl,
+            content,
+            updatedAt: now,
+          },
+        });
     }
-
-    let existingDate: string | undefined;
-    if (body.editingSlug) {
-      const existing =
-        type === "project"
-          ? getProjectBySlug(slug)
-          : getPostBySlug(slug);
-      if (existing) {
-        existingDate = existing.date;
-      }
-    }
-
-    const doc: DraftDocument = {
-      id: body.id || `draft-${Date.now()}`,
-      type,
-      editingSlug: body.editingSlug,
-      title,
-      subtitle: String(body.subtitle || "").trim(),
-      tags: Array.isArray(body.tags) ? body.tags.map(String) : [],
-      accent: body.accent || "emerald",
-      status: String(body.status || "Em produção"),
-      repoUrl: String(body.repoUrl || "").trim(),
-      demoUrl: String(body.demoUrl || "").trim(),
-      featured: Boolean(body.featured),
-      content,
-      updatedAt: new Date().toISOString(),
-    };
-
-    const markdown = serializeToMarkdown(doc, existingDate);
-    const filePath = path.join(targetDir, `${slug}.md`);
-    fs.writeFileSync(filePath, markdown, "utf8");
 
     if (body.id) {
       const safeDraftId = sanitizeSlug(body.id);
-      const draftPath = path.join(draftsDir, `${safeDraftId}.json`);
-      if (fs.existsSync(draftPath)) {
-        fs.unlinkSync(draftPath);
+      if (safeDraftId) {
+        await db.delete(drafts).where(eq(drafts.id, safeDraftId));
       }
     }
 
     revalidatePath("/");
     revalidatePath("/projetos");
     revalidatePath("/escrever");
+    revalidatePath("/admin");
     revalidatePath(type === "project" ? `/projetos/${slug}` : `/posts/${slug}`);
 
     return NextResponse.json({
